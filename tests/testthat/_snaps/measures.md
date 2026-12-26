@@ -66,3 +66,39 @@
 
     `report_type` must be one of "hfmetar", "routine", or "specials", not "zzzzz".
 
+# riem_measures validates 'missing' param
+
+    `missing` must be a string.
+
+---
+
+    `missing` must be one of "M", "null", or "empty", not "ZZZZZ".
+
+---
+
+    `missing` must be a string.
+
+---
+
+    `missing` must be a string.
+
+# riem_measures validates 'trace' param
+
+    `trace` must be a string.
+
+---
+
+    `trace` must be a string.
+
+---
+
+    `trace` must be one of "T", "null", "empty", or "0.0001", not "ZZZZZ".
+
+---
+
+    `trace` must be a string.
+
+---
+
+    `trace` must be a string.
+

@@ -12,7 +12,9 @@ riem_measures(
   data = "all",
   elev = FALSE,
   latlon = FALSE,
-  report_type = NULL
+  report_type = NULL,
+  missing = "M",
+  trace = "0.0001"
 )
 }
 \arguments{
@@ -39,6 +41,19 @@ Default value is `FALSE`.}
 \item{report_type}{A vector of strings, representing report types to query.
 The available options are `"hfmetar"`, `"routine"`, `"specials"`.
 Default value is `c("routine", "specials")`.}
+
+\item{missing}{A string indicating how missing values are requested from
+the API. The available options are `"M"`, `"null"`, or `"empty"`.
+All missing value encodings are parsed as `NA` in the returned tibble.
+Default value is `"M"`.}
+
+\item{trace}{A string indicating how trace precipitation values are
+requested from the API. The available options are `"T"`, `"null"`,
+`"empty"`, or `"0.0001"`. `"null"` and `"empty"` are parsed as `NA`.
+When `"T"` is used, trace values are returned as character `"T"`,
+while columns with only numeric values remain `double` and all-missing
+columns remain `logical` `NA`.
+Default value is `"0.0001"`.}
 }
 \value{
 a data.frame (tibble tibble) with measures,
