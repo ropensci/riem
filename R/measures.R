@@ -17,6 +17,17 @@
 #' @param report_type A vector of strings, representing report types to query.
 #' The available options are `"hfmetar"`, `"routine"`, `"specials"`.
 #' Default value is `c("routine", "specials")`.
+#' @param missing A string indicating how missing values are requested from
+#' the API. The available options are `"M"`, `"null"`, or `"empty"`.
+#' All missing value encodings are parsed as `NA` in the returned tibble.
+#' Default value is `"M"`.
+#' @param trace A string indicating how trace precipitation values are
+#' requested from the API. The available options are `"T"`, `"null"`,
+#' `"empty"`, or `"0.0001"`. `"null"` and `"empty"` are parsed as `NA`.
+#' When `"T"` is used, trace values are returned as character `"T"`,
+#' while columns with only numeric values remain `double` and all-missing
+#' columns remain `logical` `NA`.
+#' Default value is `"0.0001"`.
 #'
 #' @return a data.frame (tibble tibble) with measures,
 #' the number of columns can vary from station to station,
@@ -83,7 +94,9 @@ riem_measures <- function(
     data = "all",
     elev = FALSE,
     latlon = FALSE,
-    report_type = NULL) {
+    report_type = NULL,
+    missing = "M",
+    trace = "0.0001") {
   # validate 'station' arg
   if (!rlang::is_character(station, n = 1L)) {
     cli::cli_abort("{.arg station} must be a string.")
@@ -143,6 +156,20 @@ riem_measures <- function(
   )
   report_type <- paste(report_type, collapse = ",")
 
+  # validate 'missing' arg
+  missing <- validate_string_choice(
+    missing,
+    values = c("M", "null", "empty"),
+    arg_name = "missing"
+  )
+
+  # validate 'trace' arg
+  trace <- validate_string_choice( # nolint: undesirable_function_linter
+    trace, # nolint: undesirable_function_linter
+    values = c("T", "null", "empty", "0.0001"),
+    arg_name = "trace"
+  )
+
   # args have been validated.
 
   resp <- perform_riem_request(
@@ -162,7 +189,9 @@ riem_measures <- function(
       report_type = report_type,
       format = "tdf",
       nometa = "no",
-      tz = "UTC"
+      tz = "UTC",
+      missing = missing,
+      trace = trace # nolint: undesirable_function_linter
     )
   )
 
@@ -174,7 +203,7 @@ riem_measures <- function(
     text = content,
     skip = 5L,
     nrows = 1L,
-    na.strings = c("", "NA", "M"),
+    na.strings = c("", "NA", "M", "null"),
     sep = "\t",
     stringsAsFactors = FALSE
   ) %>%
@@ -186,7 +215,7 @@ riem_measures <- function(
     text = content,
     skip = 6L,
     col.names = col_names,
-    na.strings = c("", "NA", "M"),
+    na.strings = c("", "NA", "M", "null"),
     sep = "\t",
     stringsAsFactors = FALSE,
     fill = TRUE
@@ -195,6 +224,19 @@ riem_measures <- function(
   if (nrow(result) == 0L) {
     cli::cli_warn("No results for this query.")
     return(NULL)
+  }
+
+  # Prevent read.table() type conversion from turning all-"T" columns into TRUE.
+  trace_cols <- c(
+    "p01i", "p01m",
+    "ice_accretion_1hr", "ice_accretion_3hr", "ice_accretion_6hr"
+  )
+  if (trace == "T") { # nolint: undesirable_function_linter
+    for (col in intersect(trace_cols, names(result))) {
+      if (is.logical(result[[col]]) && any(result[[col]], na.rm = TRUE)) {
+        result[[col]] <- ifelse(result[[col]], "T", NA_character_)
+      }
+    }
   }
 
   result$valid <- lubridate::ymd_hm(result$valid) # nolint: extraction_operator_linter
@@ -215,4 +257,19 @@ format_and_check_date <- function(date, name) {
   }
 
   converted_date
+}
+
+validate_string_choice <- function(arg, values, arg_name) {
+  if (!rlang::is_string(arg)) {
+    cli::cli_abort(
+      "{.arg {arg_name}} must be a string.",
+      call = rlang::caller_env()
+    )
+  }
+  rlang::arg_match0(
+    arg,
+    values = values,
+    arg_nm = arg_name,
+    error_call = rlang::caller_env()
+  )
 }
